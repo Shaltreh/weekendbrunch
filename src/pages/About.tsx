@@ -1,0 +1,10 @@
+import { ArrowRight,Leaf,Sun } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AnimatedSection,ImageWithFallback } from '../components/common';
+import { image } from '../data/menu';
+export function AboutPage() {
+  return <div className="wrap page about-page"><AnimatedSection className="about-grid"><div><p className="eyebrow"><Sun size={17}/> OUR STORY</p><h1>Because Weekends Deserve Something Delicious.</h1><p>The Weekend Brunch brings together comforting Indian breakfasts and delightful global favourites, making your Saturday and Sunday mornings a little more special.</p><Link to="/menu" className="button primary">Explore Menu <ArrowRight size={17}/></Link></div><ImageWithFallback src={image('hero')} alt="A weekend breakfast table with coffee and fresh berries" priority/></AnimatedSection><AnimatedSection className="about-philosophy"><div><Sun size={24}/><h2>Only on weekends</h2><p>We keep Saturdays and Sundays for slow breakfasts, brunch with family and a little extra time at the table.</p></div><div><Leaf size={24}/><h2>Fresh from the kitchen</h2><p>From tawa-toasted parathas and crisp dosas to Belgian waffles and creamy pasta, our menu makes room for the foods you love waking up to.</p></div></AnimatedSection></div>;
+}
+export function PolicyPage({privacy}:{privacy:boolean}) {
+  return <div className="wrap page legal"><h1>{privacy?'Privacy Policy':'Terms and Conditions'}</h1>{privacy?<><p>Your cart and cooking notes are saved in this browser. Clearing your cart removes those saved items.</p><p>Checkout details stay in the form for the current session. The confirmation displays your name and order summary until you refresh or close the page. WhatsApp opens only when you choose to use it and a business number is configured.</p></>:<><p>This website demonstrates a weekend brunch ordering experience. Prices, menu imagery, PIN coverage and kitchen availability are illustrative.</p><p>Placing a demo order creates a simulated confirmation. No payment, delivery or pickup is arranged.</p></>}<Link className="text-link" to="/">Return to Home <ArrowRight size={17}/></Link></div>;
+}

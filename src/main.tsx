@@ -1,0 +1,12 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/playfair-display';
+import '@fontsource-variable/playfair-display/wght-italic.css';
+import './styles/site.css';
+import { brand } from './config/brand';
+import { App } from './App';
+import { ShopProvider } from './context/Shop';
+for(const [name,color] of Object.entries(brand.palette)) document.documentElement.style.setProperty('--'+name,color);
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><ShopProvider><App/></ShopProvider></BrowserRouter></StrictMode>);

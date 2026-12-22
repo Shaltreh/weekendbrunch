@@ -1,0 +1,108 @@
+import { expect,test } from '@playwright/test';
+const routeCategories=[['Waffles','waffles'],['Desi Breakfast','desi'],['South Indian','south'],['Pizza & Pasta','pizza-pasta'],['Healthy Bites','healthy'],['Pancakes','pancakes']];
+for(const width of [375,768,1024,1440]) {
+  test(`homepage and menu render at ${width}px`,async({page})=>{
+    const errors:string[]=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text());});
+    await page.setViewportSize({width,height:900});
+    await page.goto('/');
+    await expect(page.getByRole('heading',{name:'Lazy Mornings. Delicious Brunch.'})).toBeVisible();
+    const hero=page.getByRole('img',{name:/Belgian waffles with berries/});
+    await expect(hero).toBeVisible();
+    await expect.poll(()=>hero.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(100);
+    for(const [label,category] of routeCategories) await expect(page.getByRole('link',{name:new RegExp(label)}).first()).toHaveAttribute('href','/menu?category='+category);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(width===375) {
+      await page.getByRole('button',{name:'Open navigation'}).click();
+      await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'About'}).click();
+      await expect(page.getByRole('heading',{name:'Because Weekends Deserve Something Delicious.'})).toBeVisible();
+      await page.goBack();
+    }
+    await page.getByRole('link',{name:/Pizza & Pasta/}).click();
+    await expect(page).toHaveURL(/category=pizza-pasta/);
+    await expect(page.getByRole('status').filter({hasText:'8 dishes'})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(errors).toEqual([]);
+  });
+}
+test('customises, persists, books and submits a mock checkout',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/menu');
+  await page.getByRole('searchbox',{name:'Search food'}).fill('Classic Belgian');
+  await expect(page.getByRole('heading',{name:'Classic Belgian Waffle'})).toBeVisible();
+  await page.getByRole('article').filter({has:page.getByRole('heading',{name:'Classic Belgian Waffle'})}).getByRole('button',{name:'Customise'}).click();
+  const product=page.getByRole('dialog',{name:'Classic Belgian Waffle'});
+  await product.getByLabel(/Maple syrup/).check();
+  await product.getByLabel('Special cooking instructions').fill('Extra crisp');
+  await product.getByRole('button',{name:/Increase/}).click();
+  await product.getByRole('button',{name:/Add to Cart.*428/}).click();
+  await expect(page.getByRole('status').filter({hasText:'Your weekend just got more delicious!'})).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Open cart, 2 items'}).click();
+  const cart=page.getByRole('dialog',{name:'Your brunch cart'});
+  await expect(cart.getByText('Kitchen note · Extra crisp')).toBeVisible();
+  await cart.getByLabel('Demo coupon').fill('weekend10');
+  await cart.getByRole('button',{name:'Apply'}).click();
+  await expect(cart.getByText('₹424')).toBeVisible();
+  await cart.getByRole('link',{name:'Proceed to Checkout'}).click();
+  const slot=page.getByRole('button',{name:/[0-9]:00 (AM|PM) – [0-9]+:00 (AM|PM)/});
+  await expect(slot.first()).toBeVisible();
+  await page.locator('button.slot:enabled').first().click();
+  await page.getByLabel('Delivery PIN code').fill('999999');
+  await page.getByRole('button',{name:'Save Slot & Continue'}).click();
+  await expect(page.getByRole('alert')).toContainText('outside');
+  await page.getByLabel('Delivery PIN code').fill('110001');
+  await page.getByRole('button',{name:'Save Slot & Continue'}).click();
+  await expect(page).toHaveURL(/checkout/);
+  await page.getByRole('button',{name:/Place Demo Order/}).click();
+  await expect(page).toHaveURL(/checkout/);
+  await page.getByLabel('Full name').fill('Demo Guest');
+  await page.getByLabel('Mobile number').fill('9876543210');
+  await page.getByLabel('Address',{exact:true}).fill('Demo Street');
+  await page.getByLabel('Apartment or house number').fill('12');
+  await page.getByLabel('Locality').fill('Demo Locality');
+  await page.getByLabel('UPI Demo').check();
+  await page.getByRole('button',{name:/Place Demo Order/}).click();
+  await expect(page.getByRole('heading',{name:'Thanks, Demo Guest!'})).toBeVisible();
+  await expect(page.getByText(/WB-DEMO-/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Open cart, 0 items'})).toBeVisible();
+  const persisted=await page.evaluate(()=>localStorage.getItem('weekend-brunch-cart-v1'));
+  expect(persisted).toBe('[]');
+});
+test('filters, clears filters and removes default cart lines',async({page})=>{
+  await page.goto('/menu?category=pancakes');
+  await page.getByRole('button',{name:'Vegetarian'}).click();
+  await expect(page.getByRole('status').filter({hasText:'1 dish'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Banana Pancakes'})).toBeVisible();
+  await page.getByRole('searchbox').fill('nothing matches');
+  await expect(page.getByRole('heading',{name:'No dishes found'})).toBeVisible();
+  await page.getByRole('button',{name:'Clear filters'}).last().click();
+  await expect(page.getByRole('status').filter({hasText:'41 dishes'})).toBeVisible();
+  await page.getByRole('button',{name:'Add Classic Belgian Waffle to cart'}).click();
+  await page.getByRole('button',{name:'Open cart, 1 items'}).click();
+  const cart=page.getByRole('dialog');
+  await cart.getByRole('button',{name:'Increase Classic Belgian Waffle'}).click();
+  await cart.getByRole('button',{name:'Decrease Classic Belgian Waffle'}).click();
+  await cart.getByRole('button',{name:'Remove Classic Belgian Waffle'}).click();
+  await expect(cart.getByRole('heading',{name:'A fresh start'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(cart).toHaveCount(0);
+});
+
+test('books a Sunday pickup and marks a full slot unavailable',async({page})=>{
+  await page.setViewportSize({width:375,height:850});
+  await page.clock.setFixedTime(new Date('2026-12-25T10:00:00Z'));
+  await page.goto('/booking');
+  await page.getByRole('button',{name:/Sunday,? 27 December/}).click();
+  await expect(page.getByRole('button',{name:/12:00 PM.*Fully booked/})).toBeDisabled();
+  await page.getByRole('button',{name:'8:00 AM – 9:00 AM'}).click();
+  await page.getByRole('button',{name:'Self pickup'}).click();
+  await expect(page.getByLabel('Delivery PIN code')).toHaveCount(0);
+  await page.getByRole('button',{name:'Save Slot & Continue'}).click();
+  await expect(page).toHaveURL(/menu/);
+  await page.goto('/booking');
+  const dates=await page.getByRole('group',{name:'Weekend dates'}).getByRole('button').allTextContents();
+  expect(dates).toHaveLength(2);
+  expect(dates.every(date=>/Saturday|Sunday/.test(date))).toBe(true);
+});
